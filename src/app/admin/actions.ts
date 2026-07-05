@@ -99,6 +99,7 @@ export async function deleteCategory(formData: FormData) {
 const productSchema = z.object({
   title: z.string().trim().min(1, "Укажите название"),
   categoryId: z.string().min(1, "Выберите категорию"),
+  collectionId: z.string().trim().optional(),
   price: z.coerce.number().int().min(0),
   description: z.string().trim().optional(),
   code: z.string().trim().optional(),
@@ -112,6 +113,7 @@ function readProduct(formData: FormData) {
   return productSchema.parse({
     title: formData.get("title"),
     categoryId: formData.get("categoryId"),
+    collectionId: formData.get("collectionId") || undefined,
     price: formData.get("price") || 0,
     description: formData.get("description") || undefined,
     code: formData.get("code") || undefined,
@@ -137,6 +139,7 @@ export async function createProduct(formData: FormData) {
       article: data.article ?? null,
       order: data.order,
       categoryId: data.categoryId,
+      collectionId: data.collectionId || null,
     },
     select: { id: true },
   });
@@ -162,6 +165,7 @@ export async function updateProduct(formData: FormData) {
       article: data.article ?? null,
       order: data.order,
       categoryId: data.categoryId,
+      collectionId: data.collectionId || null,
     },
   });
   refreshPublic();
@@ -258,6 +262,122 @@ export async function saveCategoryTemplate(categoryId: string, names: string[]) 
   ]);
 
   revalidatePath(`/admin/categories/${categoryId}`);
+}
+
+// --- Collections (tile groups) ---------------------------------------------
+
+const collectionSchema = z.object({
+  title: z.string().trim().min(1, "Укажите название"),
+  description: z.string().trim().optional(),
+  brand: z.string().trim().optional(),
+  order: z.coerce.number().int().default(0),
+});
+
+function readCollection(formData: FormData) {
+  return collectionSchema.parse({
+    title: formData.get("title"),
+    description: formData.get("description") || undefined,
+    brand: formData.get("brand") || undefined,
+    order: formData.get("order") || 0,
+  });
+}
+
+async function uniqueCollectionSlug(title: string): Promise<string> {
+  const base = slugify(title) || "kollekciya";
+  let slug = base;
+  let n = 2;
+  while (await prisma.collection.findUnique({ where: { slug }, select: { id: true } })) {
+    slug = `${base}-${n++}`;
+  }
+  return slug;
+}
+
+export async function createCollection(formData: FormData) {
+  await requireAdmin();
+  const data = readCollection(formData);
+  // New collections belong to the плитка category (where collections are shown).
+  const plitka = await prisma.category.findUnique({
+    where: { slug: "plitka" },
+    select: { id: true },
+  });
+  const created = await prisma.collection.create({
+    data: {
+      slug: await uniqueCollectionSlug(data.title),
+      title: data.title,
+      description: data.description ?? null,
+      brand: data.brand ?? null,
+      order: data.order,
+      categoryId: plitka?.id ?? null,
+    },
+    select: { id: true },
+  });
+  refreshPublic();
+  redirect(`/admin/collections/${created.id}`);
+}
+
+export async function updateCollection(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const data = readCollection(formData);
+  await prisma.collection.update({
+    where: { id },
+    data: {
+      title: data.title,
+      description: data.description ?? null,
+      brand: data.brand ?? null,
+      order: data.order,
+    },
+  });
+  refreshPublic();
+  redirect("/admin/collections");
+}
+
+export async function deleteCollection(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const collection = await prisma.collection.findUnique({
+    where: { id },
+    select: { imageUrl: true },
+  });
+  // Products keep existing; their collectionId is set null by the FK.
+  await prisma.collection.delete({ where: { id } });
+  if (collection?.imageUrl) await deleteUpload(collection.imageUrl);
+  refreshPublic();
+  redirect("/admin/collections");
+}
+
+export async function setCollectionImage(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const file = formData.get("file");
+  if (!id || !(file instanceof File) || file.size === 0) return;
+
+  const existing = await prisma.collection.findUnique({
+    where: { id },
+    select: { imageUrl: true },
+  });
+  const url = await saveUpload(file);
+  await prisma.collection.update({ where: { id }, data: { imageUrl: url } });
+  if (existing?.imageUrl) await deleteUpload(existing.imageUrl);
+
+  refreshPublic();
+  revalidatePath(`/admin/collections/${id}`);
+}
+
+export async function removeCollectionImage(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const collection = await prisma.collection.findUnique({
+    where: { id },
+    select: { imageUrl: true },
+  });
+  if (!collection?.imageUrl) return;
+
+  await prisma.collection.update({ where: { id }, data: { imageUrl: null } });
+  await deleteUpload(collection.imageUrl);
+
+  refreshPublic();
+  revalidatePath(`/admin/collections/${id}`);
 }
 
 // Make an image the primary (first) one by renumbering order within the product.

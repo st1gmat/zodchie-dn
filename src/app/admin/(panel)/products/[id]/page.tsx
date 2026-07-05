@@ -4,6 +4,7 @@ import { ProductForm } from "@/app/admin/ProductForm";
 import { ProductImagesManager } from "@/app/admin/ProductImagesManager";
 import { ProductAttributesEditor } from "@/app/admin/ProductAttributesEditor";
 import { getCategoryOptions } from "@/lib/categories";
+import { getCollectionOptions } from "@/lib/collections";
 import { updateProduct } from "@/app/admin/actions";
 
 export default async function EditProduct({
@@ -11,7 +12,7 @@ export default async function EditProduct({
 }: PageProps<"/admin/products/[id]">) {
   const { id } = await params;
 
-  const [product, categories] = await Promise.all([
+  const result = await Promise.all([
     prisma.product.findUnique({
       where: { id },
       select: {
@@ -22,6 +23,7 @@ export default async function EditProduct({
         inStock: true,
         order: true,
         categoryId: true,
+        collectionId: true,
         code: true,
         brand: true,
         article: true,
@@ -43,7 +45,10 @@ export default async function EditProduct({
       },
     }),
     getCategoryOptions(),
-  ]);
+    getCollectionOptions(),
+  ] as const);
+
+  const [product, categories, collections] = result;
 
   if (!product) notFound();
 
@@ -64,6 +69,7 @@ export default async function EditProduct({
           <ProductForm
             action={updateProduct}
             categories={categories}
+            collections={collections}
             product={product}
           />
         </div>

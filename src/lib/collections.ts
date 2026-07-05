@@ -33,6 +33,16 @@ export async function getCategoryCollections(
   }));
 }
 
+export type CollectionOptionView = { id: string; title: string; brand: string | null };
+
+/** Collections for the product form <select> (ordered like the storefront). */
+export async function getCollectionOptions(): Promise<CollectionOptionView[]> {
+  return prisma.collection.findMany({
+    orderBy: [{ order: "asc" }, { title: "asc" }],
+    select: { id: true, title: true, brand: true },
+  });
+}
+
 export type CollectionDetail = {
   slug: string;
   title: string;

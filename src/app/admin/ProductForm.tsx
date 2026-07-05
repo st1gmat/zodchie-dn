@@ -8,10 +8,13 @@ export type ProductFormValues = {
   inStock: boolean;
   order: number;
   categoryId: string;
+  collectionId: string | null;
   code: string | null;
   brand: string | null;
   article: string | null;
 };
+
+export type CollectionOption = { id: string; title: string; brand: string | null };
 
 import type { CategoryOption } from "@/lib/categories";
 
@@ -21,11 +24,13 @@ const inputClass =
 export function ProductForm({
   action,
   categories,
+  collections = [],
   product,
   submitLabel = "Сохранить",
 }: {
   action: (formData: FormData) => void;
   categories: CategoryOption[];
+  collections?: CollectionOption[];
   product?: ProductFormValues;
   submitLabel?: string;
 }) {
@@ -61,6 +66,25 @@ export function ProductForm({
           ))}
         </select>
       </label>
+
+      {collections.length > 0 && (
+        <label className="flex flex-col gap-2 text-sm">
+          <span className="text-muted">Коллекция (для плитки)</span>
+          <select
+            name="collectionId"
+            defaultValue={product?.collectionId ?? ""}
+            className={inputClass}
+          >
+            <option value="">— без коллекции —</option>
+            {collections.map((collection) => (
+              <option key={collection.id} value={collection.id}>
+                {collection.title}
+                {collection.brand ? ` · ${collection.brand}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       <label className="flex flex-col gap-2 text-sm">
         <span className="text-muted">Описание</span>
