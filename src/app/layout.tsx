@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Manrope, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 
-const geistSans = Geist({
+// Manrope reads crisper than Geist and has full Cyrillic — nicer for Russian UI.
+// Keeps the --font-geist-sans variable name so the Tailwind theme mapping and
+// existing markup don't need to change.
+const geistSans = Manrope({
   variable: "--font-geist-sans",
   subsets: ["latin", "cyrillic"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({

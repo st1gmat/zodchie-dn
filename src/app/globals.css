@@ -6,7 +6,8 @@
   --surface: #eaf2fa;
   --surface-soft: #dfeaf5;
   --foreground: #1e2a38;
-  --muted: #5d7387;
+  /* Darker than before so secondary text reads crisp, not pale. */
+  --muted: #48586b;
   --border: #d3e1ee;
   --accent: #5e9ed1;
   --accent-soft: #4585bd;
@@ -28,6 +29,12 @@
   --color-card: var(--card);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/* Lift the base size one notch — the old text ran small. Everything scales with
+   it (rem-based), so the whole UI reads a touch larger and more legible. */
+html {
+  font-size: 112.5%;
 }
 
 body {
