@@ -18,26 +18,37 @@ type SeedCategory = {
   parent: string | null;
   order: number;
 };
+type SeedCollection = {
+  key: string;
+  title: string;
+  brand: string | null;
+  order: number;
+};
 type SeedProduct = {
   title: string;
   article: string | null;
   brand: string | null;
   unit: string | null;
   categorySlug: string;
+  collection: string | null; // collection key, or null
+  size: string | null; // e.g. "325×1000"
 };
-type Catalog = { categories: SeedCategory[]; products: SeedProduct[] };
+type Catalog = {
+  categories: SeedCategory[];
+  collections: SeedCollection[];
+  products: SeedProduct[];
+};
 
 const catalog: Catalog = JSON.parse(
   readFileSync(new URL("./data/catalog.json", import.meta.url), "utf-8"),
 );
 
-// Product slugs come from the (long, sometimes duplicated) print names, so we
-// truncate and disambiguate to keep them unique and URL-friendly.
-const usedSlugs = new Map<string, number>();
-function uniqueSlug(title: string): string {
+// Slugs come from (long, sometimes duplicated) names, so we truncate and
+// disambiguate per registry to keep them unique and URL-friendly.
+function makeUniqueSlug(registry: Map<string, number>, title: string): string {
   const base = slugify(title).slice(0, 80) || "tovar";
-  const seen = usedSlugs.get(base) ?? 0;
-  usedSlugs.set(base, seen + 1);
+  const seen = registry.get(base) ?? 0;
+  registry.set(base, seen + 1);
   return seen === 0 ? base : `${base}-${seen + 1}`;
 }
 
@@ -52,6 +63,7 @@ async function main() {
   await prisma.productImage.deleteMany();
   await prisma.productAttribute.deleteMany();
   await prisma.product.deleteMany();
+  await prisma.collection.deleteMany();
   await prisma.categoryAttribute.deleteMany();
   await prisma.category.deleteMany();
 
@@ -75,14 +87,35 @@ async function main() {
     categoryIdBySlug.set(created.slug, created.id);
   }
 
+  // Tile collections (auto-grouped). Live under the плитка category; interior
+  // photo + description are added later in the admin.
+  const collectionSlugs = new Map<string, number>();
+  const collectionIdByKey = new Map<string, string>();
+  const plitkaId = categoryIdBySlug.get("plitka");
+  for (const collection of catalog.collections) {
+    const created = await prisma.collection.create({
+      data: {
+        slug: makeUniqueSlug(collectionSlugs, collection.title),
+        title: collection.title,
+        brand: collection.brand ?? null,
+        order: collection.order,
+        categoryId: plitkaId,
+      },
+      select: { id: true },
+    });
+    collectionIdByKey.set(collection.key, created.id);
+  }
+
   // Products. Prices aren't in the export → 0, shown as «Цена по запросу».
+  const productSlugs = new Map<string, number>();
   const items = catalog.products.map((product, index) => {
     const categoryId = categoryIdBySlug.get(product.categorySlug);
     if (!categoryId) throw new Error(`Unknown category: ${product.categorySlug}`);
-    const slug = uniqueSlug(product.title);
+    const slug = makeUniqueSlug(productSlugs, product.title);
     return {
       slug,
       unit: product.unit,
+      size: product.size,
       record: {
         slug,
         title: product.title,
@@ -91,6 +124,9 @@ async function main() {
         brand: product.brand ?? null,
         article: product.article ?? null,
         categoryId,
+        collectionId: product.collection
+          ? collectionIdByKey.get(product.collection) ?? null
+          : null,
         order: index,
       },
     };
@@ -100,24 +136,30 @@ async function main() {
     prisma.product.createMany({ data: batch.map((item) => item.record) }),
   );
 
-  // Attach the unit of measure (шт / м²) as a characteristic. createMany can't
-  // return ids, so map slug→id after insert, then bulk-insert the attributes.
+  // Characteristics (Размер, Единица измерения). createMany can't return ids, so
+  // map slug→id after insert, then bulk-insert the attributes.
   const created = await prisma.product.findMany({ select: { id: true, slug: true } });
   const idBySlug = new Map(created.map((p) => [p.slug, p.id]));
-  const unitAttributes = items
-    .filter((item) => item.unit)
-    .map((item) => ({
-      name: "Единица измерения",
-      value: item.unit === "м2" ? "м²" : (item.unit as string),
-      order: 0,
-      productId: idBySlug.get(item.slug) as string,
-    }));
-  await chunked(unitAttributes, 1000, (batch) =>
+  const attributes = items.flatMap((item) => {
+    const productId = idBySlug.get(item.slug) as string;
+    const rows: { name: string; value: string; order: number; productId: string }[] = [];
+    if (item.size) rows.push({ name: "Размер", value: item.size, order: 0, productId });
+    if (item.unit) {
+      rows.push({
+        name: "Единица измерения",
+        value: item.unit === "м2" ? "м²" : item.unit,
+        order: 1,
+        productId,
+      });
+    }
+    return rows;
+  });
+  await chunked(attributes, 1000, (batch) =>
     prisma.productAttribute.createMany({ data: batch }),
   );
 
   console.log(
-    `Seeded ${catalog.categories.length} categories and ${items.length} products.`,
+    `Seeded ${catalog.categories.length} categories, ${catalog.collections.length} collections, ${items.length} products.`,
   );
 }
 
