@@ -1,9 +1,13 @@
 import { ProductForm } from "@/app/admin/ProductForm";
 import { getCategoryOptions } from "@/lib/categories";
+import { getCollectionOptions } from "@/lib/collections";
 import { createProduct } from "@/app/admin/actions";
 
 export default async function NewProduct() {
-  const categories = await getCategoryOptions();
+  const [categories, collections] = await Promise.all([
+    getCategoryOptions(),
+    getCollectionOptions(),
+  ]);
 
   return (
     <div>
@@ -18,6 +22,7 @@ export default async function NewProduct() {
         <ProductForm
           action={createProduct}
           categories={categories}
+          collections={collections}
           submitLabel="Создать и продолжить"
         />
       </div>

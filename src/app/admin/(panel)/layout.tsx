@@ -12,6 +12,7 @@ const navLinks = [
   { href: "/admin", label: "Обзор" },
   { href: "/admin/categories", label: "Категории" },
   { href: "/admin/products", label: "Товары" },
+  { href: "/admin/collections", label: "Коллекции" },
 ];
 
 export default async function PanelLayout({
