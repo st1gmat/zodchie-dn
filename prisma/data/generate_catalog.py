@@ -196,6 +196,46 @@ def extract_brand(kind):
     return stripped
 
 
+# --- Tile collections --------------------------------------------------------
+# Size like "325x1000", "80х160", "20*30" (Latin x, Cyrillic х or *).
+SIZE_RE = re.compile(r"\b\d{2,4}\s*[xх×*]\s*\d{2,4}\b")
+
+# Finish/texture descriptors removed when deriving the collection name (NOT
+# colours — "BALTIMORE LIGHT" vs "BALTIMORE DARK" are different collections).
+FINISH_RE = re.compile(
+    r"(непол\w*|полир\w*|ректиф\w*|рект|rect\w*|глянц\w*|матов\w*|мат(?![а-яё])|"
+    r"структур\w*|рельеф\w*|лаппато|lappato|structure|глазур\w*|сатин\w*|"
+    r"карвинг|декор|бордюр|панно|мозаик\w*|мозайк\w*|настенн\w*|напольн\w*|"
+    r"керамогранит\w*|керам|гранит|плитк\w*|glossy|gloss|matt|matte|polished|"
+    r"wall|floor)",
+    re.IGNORECASE,
+)
+
+
+def tile_size(name):
+    """Extract a normalized size like "325×1000" from a tile name, or None."""
+    m = SIZE_RE.search(name)
+    if not m:
+        return None
+    return "×".join(re.findall(r"\d+", m.group(0)))
+
+
+def collection_title(name):
+    """Derive a collection name from a tile name: drop the RU//EN twin, the size
+    and everything after it, finish descriptors and article/series numbers."""
+    base = name.split("//")[0]
+    m = SIZE_RE.search(base)
+    if m:
+        base = base[: m.start()]
+    base = FINISH_RE.sub(" ", base)
+    kept = [
+        token
+        for token in base.split()
+        if not re.search(r"\d", token)  # drop series numbers / article codes
+    ]
+    return re.sub(r"\s+", " ", " ".join(kept)).strip(" -–—.,")
+
+
 def main():
     if not os.path.exists(XLS):
         sys.exit("xls not found: %s" % XLS)
@@ -207,6 +247,8 @@ def main():
     cat_counts = Counter()
     brand_counts = Counter()
     unmatched = []
+    # key -> collection metadata; key ties products to their collection.
+    collections = {}
 
     for r in range(1, sheet.nrows):
         name = str(sheet.cell_value(r, 0)).strip()
@@ -230,19 +272,59 @@ def main():
         if slug == "prochee":
             unmatched.append(kind or name)
 
+        # Tiles are grouped into collections and get a Размер characteristic.
+        collection_key = None
+        size = None
+        if slug == "plitka":
+            size = tile_size(name)
+            ct = collection_title(name)
+            if ct:
+                collection_key = "%s|%s" % (brand or "", ct.lower())
+                entry = collections.get(collection_key)
+                if entry is None:
+                    collections[collection_key] = {
+                        "key": collection_key,
+                        "title": ct,
+                        "brand": brand,
+                        "count": 1,
+                    }
+                else:
+                    entry["count"] += 1
+
         products.append({
             "title": title,
             "article": article or None,
             "brand": brand,
             "unit": unit or None,
             "categorySlug": slug,
+            "collection": collection_key,
+            "size": size,
         })
+
+    # Keep only real collections (2+ tiles). Singletons stay uncollected — they
+    # show in the flat tile list, and can be grouped later in the admin.
+    valid_keys = {k for k, v in collections.items() if v["count"] >= 2}
+    for product in products:
+        if product["collection"] not in valid_keys:
+            product["collection"] = None
+
+    collection_list = sorted(
+        (collections[k] for k in valid_keys),
+        key=lambda c: (-c["count"], c["title"].lower()),
+    )
+    for idx, c in enumerate(collection_list):
+        c["order"] = idx
 
     data = {
         "categories": [
             {"slug": s, "title": t, "description": d, "icon": i,
              "parent": p, "order": idx}
             for idx, (s, t, d, i, p) in enumerate(CATEGORIES)
+        ],
+        "collections": [
+            {"key": c["key"], "title": c["title"], "brand": c["brand"],
+             "order": c["order"]}
+            for c in collection_list
         ],
         "products": products,
     }
@@ -253,7 +335,8 @@ def main():
     # Report to a UTF-8 file (Windows console can't print Cyrillic reliably).
     report = os.path.join(HERE, "catalog_report.txt")
     with open(report, "w", encoding="utf-8") as f:
-        f.write("TOTAL products: %d\n\n=== BY CATEGORY ===\n" % len(products))
+        f.write("TOTAL products: %d\n" % len(products))
+        f.write("TILE COLLECTIONS: %d\n\n=== BY CATEGORY ===\n" % len(collection_list))
         for slug in CATEGORY_ORDER:
             f.write("%6d  %s\n" % (cat_counts[slug], slug))
         f.write("\n=== TOP BRANDS (%d unique) ===\n" % len(brand_counts))
@@ -262,6 +345,9 @@ def main():
         f.write("\n=== SAMPLE 'prochee' kinds (%d total) ===\n" % len(unmatched))
         for k in list(dict.fromkeys(unmatched))[:60]:
             f.write("  %s\n" % k)
+        f.write("\n=== TOP COLLECTIONS ===\n")
+        for c in collection_list[:40]:
+            f.write("%5d  %s  [%s]\n" % (c["count"], c["title"], c["brand"] or "—"))
 
     print("wrote", OUT, "with", len(products), "products")
 

@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCategoryDetail } from "@/lib/catalog";
+import { getCategoryCollections } from "@/lib/collections";
 import { ProductCard } from "@/components/ProductCard";
+import { CollectionCard } from "@/components/CollectionCard";
 import { Pagination } from "@/components/Pagination";
 import { Breadcrumbs, type Crumb } from "@/components/Breadcrumbs";
 
@@ -32,11 +34,18 @@ export default async function CategoryPage({
 
   const brand = typeof sp.brand === "string" ? sp.brand : undefined;
   const inStockOnly = sp.stock === "1";
+  const viewAll = sp.view === "all";
   const page =
     Number.parseInt(typeof sp.page === "string" ? sp.page : "", 10) || 1;
 
   const category = await getCategoryDetail(slug, { page, brand, inStockOnly });
   if (!category) notFound();
+
+  // Categories with collections (плитка) default to a collections grid, with a
+  // toggle to the flat product list (?view=all).
+  const collections = await getCategoryCollections(category.id);
+  const hasCollections = collections.length > 0;
+  const showCollections = hasCollections && !viewAll;
 
   // Build a URL for this category, keeping current filters unless overridden.
   // Pass `null` to clear a filter; omit to keep it.
@@ -50,6 +59,8 @@ export default async function CategoryPage({
     const nextPage = overrides.page ?? 1;
 
     const query = new URLSearchParams();
+    // Stay in the flat view when this category also has a collections view.
+    if (viewAll) query.set("view", "all");
     if (nextBrand) query.set("brand", nextBrand);
     if (nextStock) query.set("stock", "1");
     if (nextPage > 1) query.set("page", String(nextPage));
@@ -95,6 +106,40 @@ export default async function CategoryPage({
         </div>
       )}
 
+      {/* Collections vs all-products toggle (categories that have collections) */}
+      {hasCollections && (
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Link
+            href={`/catalog/${slug}`}
+            className={`${chipBase} ${
+              showCollections
+                ? "border-accent-strong bg-accent-strong text-white"
+                : "border-border text-foreground hover:border-accent-soft hover:text-accent-soft"
+            }`}
+          >
+            Коллекции
+          </Link>
+          <Link
+            href={`/catalog/${slug}?view=all`}
+            className={`${chipBase} ${
+              viewAll
+                ? "border-accent-strong bg-accent-strong text-white"
+                : "border-border text-foreground hover:border-accent-soft hover:text-accent-soft"
+            }`}
+          >
+            Все товары
+          </Link>
+        </div>
+      )}
+
+      {showCollections ? (
+        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          {collections.map((collection) => (
+            <CollectionCard key={collection.slug} collection={collection} />
+          ))}
+        </div>
+      ) : (
+        <>
       {/* Brand facet */}
       {category.brands.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center gap-2">
@@ -177,6 +222,8 @@ export default async function CategoryPage({
             pageCount={category.pageCount}
             hrefForPage={(p) => hrefWith({ page: p })}
           />
+        </>
+      )}
         </>
       )}
     </div>

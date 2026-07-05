@@ -22,7 +22,26 @@ model Category {
   parent      Category?  @relation("CategoryToParent", fields: [parentId], references: [id], onDelete: SetNull)
   children    Category[] @relation("CategoryToParent")
   products    Product[]
+  collections Collection[]
   attributeTemplate CategoryAttribute[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// A product collection (used for tiles): shares an interior photo, name and
+// brand, and groups the individual pieces/sizes. Auto-created from the 1C names,
+// then refined in the admin (interior photo + description).
+model Collection {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  brand       String?
+  imageUrl    String?  // interior photo, uploaded in the admin
+  order       Int      @default(0)
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  products    Product[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -50,6 +69,8 @@ model Product {
   order       Int            @default(0)
   categoryId  String
   category    Category           @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  collectionId String?
+  collection   Collection?       @relation(fields: [collectionId], references: [id], onDelete: SetNull)
   images      ProductImage[]
   attributes  ProductAttribute[]
   createdAt   DateTime           @default(now())
