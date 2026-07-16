@@ -1,7 +1,6 @@
-import Link from "next/link";
 import type { Metadata } from "next";
 import { getCategories } from "@/lib/categories";
-import { CategoryIcon } from "@/components/CategoryIcon";
+import { CategoryCard } from "@/components/CategoryCard";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 
 export const metadata: Metadata = {
@@ -25,22 +24,7 @@ export default async function CatalogPage() {
 
       <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {categories.map((category) => (
-          <Link
-            key={category.id}
-            href={`/catalog/${category.slug}`}
-            className="group rounded-2xl border border-border bg-background p-6 transition-colors hover:border-accent-strong"
-          >
-            <CategoryIcon
-              id={category.icon ?? ""}
-              className="h-8 w-8 text-accent-soft transition-colors group-hover:text-accent"
-            />
-            <h2 className="mt-5 text-base font-medium text-foreground">
-              {category.title}
-            </h2>
-            {category.description && (
-              <p className="mt-1 text-sm text-muted">{category.description}</p>
-            )}
-          </Link>
+          <CategoryCard key={category.id} category={category} />
         ))}
       </div>
     </div>

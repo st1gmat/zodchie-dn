@@ -1,5 +1,7 @@
 import Link from "next/link";
+import Image from "next/image";
 import { prisma } from "@/lib/db";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { CategoryForm } from "@/app/admin/CategoryForm";
 import { ConfirmSubmit } from "@/app/admin/ConfirmSubmit";
 import { createCategory, deleteCategory } from "@/app/admin/actions";
@@ -13,6 +15,9 @@ export default async function CategoriesAdmin() {
       title: true,
       slug: true,
       order: true,
+      icon: true,
+      iconColor: true,
+      imageUrl: true,
       _count: { select: { products: true } },
       children: {
         orderBy: { order: "asc" },
@@ -21,6 +26,9 @@ export default async function CategoriesAdmin() {
           title: true,
           slug: true,
           order: true,
+          icon: true,
+          iconColor: true,
+          imageUrl: true,
           _count: { select: { products: true } },
         },
       },
@@ -35,6 +43,9 @@ export default async function CategoriesAdmin() {
       title: category.title,
       slug: category.slug,
       order: category.order,
+      icon: category.icon,
+      iconColor: category.iconColor,
+      imageUrl: category.imageUrl,
       products: category._count.products,
       depth: 0,
     },
@@ -43,6 +54,9 @@ export default async function CategoriesAdmin() {
       title: child.title,
       slug: child.slug,
       order: child.order,
+      icon: child.icon,
+      iconColor: child.iconColor,
+      imageUrl: child.imageUrl,
       products: child._count.products,
       depth: 1,
     })),
@@ -60,6 +74,7 @@ export default async function CategoriesAdmin() {
             <thead className="bg-surface/60 text-left text-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">Название</th>
+                <th className="px-4 py-3 font-medium">Фон</th>
                 <th className="px-4 py-3 font-medium">Слаг</th>
                 <th className="px-4 py-3 font-medium">Товаров</th>
                 <th className="px-4 py-3 font-medium">Порядок</th>
@@ -70,10 +85,35 @@ export default async function CategoriesAdmin() {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td className="px-4 py-3 text-foreground">
-                    <span style={row.depth ? { paddingLeft: "1.5rem" } : undefined}>
+                    <span
+                      className="flex items-center gap-2"
+                      style={row.depth ? { paddingLeft: "1.5rem" } : undefined}
+                    >
                       {row.depth ? "└ " : ""}
+                      {row.icon && (
+                        <CategoryIcon
+                          id={row.icon}
+                          color={row.iconColor}
+                          className="h-5 w-5 shrink-0 text-accent-soft"
+                        />
+                      )}
                       {row.title}
                     </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {row.imageUrl ? (
+                      <div className="relative h-8 w-12 overflow-hidden rounded-md border border-border bg-surface">
+                        <Image
+                          src={row.imageUrl}
+                          alt=""
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-muted">{row.slug}</td>
                   <td className="px-4 py-3 text-muted">{row.products}</td>

@@ -68,7 +68,14 @@ export type CategoryDetail = {
   title: string;
   description: string | null;
   parent: { slug: string; title: string } | null;
-  children: { id: string; slug: string; title: string }[];
+  children: {
+    id: string;
+    slug: string;
+    title: string;
+    icon: string | null;
+    iconColor: string | null;
+    imageUrl: string | null;
+  }[];
   products: ProductCardView[];
   // Facets + pagination for the listing page.
   brands: BrandFacet[];
@@ -96,7 +103,14 @@ export async function getCategoryDetail(
       parent: { select: { slug: true, title: true } },
       children: {
         orderBy: { order: "asc" },
-        select: { id: true, slug: true, title: true },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          icon: true,
+          iconColor: true,
+          imageUrl: true,
+        },
       },
     },
   });

@@ -16,6 +16,8 @@ export default async function EditCategory({
         title: true,
         description: true,
         icon: true,
+        iconColor: true,
+        imageUrl: true,
         order: true,
         parentId: true,
         attributeTemplate: { orderBy: { order: "asc" }, select: { name: true } },
