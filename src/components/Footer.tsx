@@ -117,8 +117,8 @@ export function Footer() {
             </h3>
             <ul className="mt-4 flex flex-col gap-2.5 text-sm text-muted">
               <li>{siteConfig.legalName}</li>
-              <li>ИНН {siteConfig.inn}</li>
-              <li>ОГРН {siteConfig.ogrn}</li>
+              {siteConfig.inn && <li>ИНН {siteConfig.inn}</li>}
+              {siteConfig.ogrn && <li>ОГРН {siteConfig.ogrn}</li>}
             </ul>
           </div>
         </div>

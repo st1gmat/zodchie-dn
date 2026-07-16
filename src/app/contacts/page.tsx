@@ -119,8 +119,8 @@ export default function ContactsPage() {
 
       <div className="mt-12 flex flex-wrap gap-x-8 gap-y-2 border-t border-border pt-6 text-sm text-muted">
         <span>{siteConfig.legalName}</span>
-        <span>ИНН {siteConfig.inn}</span>
-        <span>ОГРН {siteConfig.ogrn}</span>
+        {siteConfig.inn && <span>ИНН {siteConfig.inn}</span>}
+        {siteConfig.ogrn && <span>ОГРН {siteConfig.ogrn}</span>}
       </div>
     </div>
   );
