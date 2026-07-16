@@ -1,21 +1,14 @@
 import Link from "next/link";
-
-const ICON_OPTIONS = [
-  { value: "faucets", label: "Смесители" },
-  { value: "toilets", label: "Унитазы" },
-  { value: "baths", label: "Ванны" },
-  { value: "sinks", label: "Раковины" },
-  { value: "pipes", label: "Трубы" },
-  { value: "heating", label: "Отопление" },
-  { value: "furniture", label: "Мебель" },
-  { value: "fittings", label: "Фурнитура" },
-];
+import { IconPicker } from "@/app/admin/IconPicker";
+import { ImageField } from "@/app/admin/ImageField";
 
 export type CategoryFormValues = {
   id: string;
   title: string;
   description: string | null;
   icon: string | null;
+  iconColor: string | null;
+  imageUrl: string | null;
   order: number;
   parentId: string | null;
 };
@@ -73,33 +66,31 @@ export function CategoryForm({
         </select>
       </label>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <label className="flex flex-col gap-2 text-sm">
-          <span className="text-muted">Иконка</span>
-          <select
-            name="icon"
-            defaultValue={category?.icon ?? ""}
-            className={inputClass}
-          >
-            <option value="">— без иконки —</option>
-            {ICON_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-2 text-sm">
-          <span className="text-muted">Порядок</span>
-          <input
-            name="order"
-            type="number"
-            defaultValue={category?.order ?? 0}
-            className={inputClass}
-          />
-        </label>
+      <div className="flex flex-col gap-2 text-sm">
+        <span className="text-muted">Иконка</span>
+        <IconPicker
+          defaultIcon={category?.icon ?? null}
+          defaultColor={category?.iconColor ?? null}
+        />
       </div>
+
+      <div className="flex flex-col gap-2 text-sm">
+        <span className="text-muted">Фон плитки в каталоге</span>
+        <ImageField
+          currentUrl={category?.imageUrl ?? null}
+          hint="Фото подложки для карточки категории. В каталоге оно приглушено, а при наведении становится ярче. Без фона карточка остаётся обычной."
+        />
+      </div>
+
+      <label className="flex max-w-[12rem] flex-col gap-2 text-sm">
+        <span className="text-muted">Порядок</span>
+        <input
+          name="order"
+          type="number"
+          defaultValue={category?.order ?? 0}
+          className={inputClass}
+        />
+      </label>
 
       <div className="mt-2 flex items-center gap-4">
         <button

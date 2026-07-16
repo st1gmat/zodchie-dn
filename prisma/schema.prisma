@@ -17,6 +17,7 @@ model Category {
   description String?
   imageUrl    String?
   icon        String?
+  iconColor   String?
   order       Int      @default(0)
   parentId    String?
   parent      Category?  @relation("CategoryToParent", fields: [parentId], references: [id], onDelete: SetNull)

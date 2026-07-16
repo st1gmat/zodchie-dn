@@ -12,12 +12,14 @@ export type CategoryView = {
   title: string;
   description: string | null;
   icon: string | null;
+  iconColor: string | null;
+  imageUrl: string | null;
   children: SubcategoryView[];
 };
 
 /** Top-level categories (with their subcategories) for the landing page. */
 export async function getCategories(): Promise<CategoryView[]> {
-  return prisma.category.findMany({
+  const categories = await prisma.category.findMany({
     where: { parentId: null },
     orderBy: { order: "asc" },
     select: {
@@ -26,12 +28,24 @@ export async function getCategories(): Promise<CategoryView[]> {
       title: true,
       description: true,
       icon: true,
+      iconColor: true,
+      imageUrl: true,
       children: {
         orderBy: { order: "asc" },
-        select: { id: true, slug: true, title: true },
+        select: { id: true, slug: true, title: true, imageUrl: true },
       },
     },
   });
+
+  return categories.map(({ children, ...category }) => ({
+    ...category,
+    // A category with no background of its own borrows the first one found on a
+    // subcategory, so the catalog grid fills in without setting every tile by
+    // hand. Uploading a background to the category itself overrides this.
+    imageUrl:
+      category.imageUrl ?? children.find((child) => child.imageUrl)?.imageUrl ?? null,
+    children: children.map(({ id, slug, title }) => ({ id, slug, title })),
+  }));
 }
 
 export type CategoryOption = { id: string; title: string; depth: number };

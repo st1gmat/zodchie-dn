@@ -36,6 +36,7 @@ const categorySchema = z.object({
   title: z.string().trim().min(1, "Укажите название"),
   description: z.string().trim().optional(),
   icon: z.string().trim().optional(),
+  iconColor: z.string().trim().optional(),
   parentId: z.string().trim().optional(),
   order: z.coerce.number().int().default(0),
 });
@@ -45,20 +46,35 @@ function readCategory(formData: FormData) {
     title: formData.get("title"),
     description: formData.get("description") || undefined,
     icon: formData.get("icon") || undefined,
+    iconColor: formData.get("iconColor") || undefined,
     parentId: formData.get("parentId") || undefined,
     order: formData.get("order") || 0,
   });
 }
 
+/**
+ * Resolve what should happen to a record's background image, from the fields
+ * ImageField posts. Returns `undefined` when the image must stay untouched.
+ */
+async function readImage(formData: FormData): Promise<string | null | undefined> {
+  const file = formData.get("image");
+  if (file instanceof File && file.size > 0) return saveUpload(file);
+  if (formData.get("removeImage") === "on") return null;
+  return undefined;
+}
+
 export async function createCategory(formData: FormData) {
   await requireAdmin();
   const data = readCategory(formData);
+  const imageUrl = await readImage(formData);
   await prisma.category.create({
     data: {
       slug: slugify(data.title),
       title: data.title,
       description: data.description ?? null,
       icon: data.icon ?? null,
+      iconColor: data.iconColor ?? null,
+      imageUrl: imageUrl ?? null,
       parentId: data.parentId ?? null,
       order: data.order,
     },
@@ -71,19 +87,31 @@ export async function updateCategory(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id") ?? "");
   const data = readCategory(formData);
+  const imageUrl = await readImage(formData);
   // Slug is left unchanged on edit so existing URLs keep working.
   // Guard against a category becoming its own parent.
   const parentId = data.parentId && data.parentId !== id ? data.parentId : null;
+  const existing = await prisma.category.findUnique({
+    where: { id },
+    select: { imageUrl: true },
+  });
   await prisma.category.update({
     where: { id },
     data: {
       title: data.title,
       description: data.description ?? null,
       icon: data.icon ?? null,
+      iconColor: data.iconColor ?? null,
+      // `undefined` leaves the column alone; null clears it.
+      imageUrl,
       parentId,
       order: data.order,
     },
   });
+  // Drop the old file only once the row no longer points at it.
+  if (imageUrl !== undefined && existing?.imageUrl) {
+    await deleteUpload(existing.imageUrl);
+  }
   refreshPublic();
   redirect("/admin/categories");
 }
@@ -91,7 +119,12 @@ export async function updateCategory(formData: FormData) {
 export async function deleteCategory(formData: FormData) {
   await requireAdmin();
   const id = String(formData.get("id") ?? "");
+  const category = await prisma.category.findUnique({
+    where: { id },
+    select: { imageUrl: true },
+  });
   await prisma.category.delete({ where: { id } });
+  if (category?.imageUrl) await deleteUpload(category.imageUrl);
   refreshPublic();
   redirect("/admin/categories");
 }

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getCategoryDetail } from "@/lib/catalog";
 import { getCategoryCollections } from "@/lib/collections";
 import { ProductCard } from "@/components/ProductCard";
+import { CategoryCard } from "@/components/CategoryCard";
 import { CollectionCard } from "@/components/CollectionCard";
 import { Pagination } from "@/components/Pagination";
 import { Breadcrumbs, type Crumb } from "@/components/Breadcrumbs";
@@ -93,15 +94,9 @@ export default async function CategoryPage({
       )}
 
       {category.children.length > 0 && (
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {category.children.map((child) => (
-            <Link
-              key={child.id}
-              href={`/catalog/${child.slug}`}
-              className="rounded-full border border-border px-4 py-2 text-sm text-muted transition-colors hover:border-accent-soft hover:text-accent-soft"
-            >
-              {child.title}
-            </Link>
+            <CategoryCard key={child.id} category={child} />
           ))}
         </div>
       )}
