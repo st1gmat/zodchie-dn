@@ -23,8 +23,8 @@ export default async function CatalogPage() {
       </h1>
 
       <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        {categories.map((category) => (
-          <CategoryCard key={category.id} category={category} />
+        {categories.map((category, index) => (
+          <CategoryCard key={category.id} category={category} priority={index < 4} />
         ))}
       </div>
     </div>

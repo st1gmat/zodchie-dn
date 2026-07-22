@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { siteConfig } from "@/lib/site";
 import { SearchBar } from "@/components/SearchBar";
@@ -69,10 +70,17 @@ export function Header() {
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-6 py-4">
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2 text-xl font-semibold tracking-[0.15em] text-foreground"
+          className="flex shrink-0 items-center"
+          aria-label={siteConfig.name}
         >
-          {siteConfig.name.toUpperCase()}
-          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+          <Image
+            src="/images/logo-3.png"
+            alt={siteConfig.name}
+            width={640}
+            height={275}
+            priority
+            className="h-11 w-auto sm:h-14"
+          />
         </Link>
 
         <div className="hidden w-full max-w-sm md:block lg:max-w-md">

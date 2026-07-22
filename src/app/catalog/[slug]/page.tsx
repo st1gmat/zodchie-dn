@@ -95,8 +95,8 @@ export default async function CategoryPage({
 
       {category.children.length > 0 && (
         <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {category.children.map((child) => (
-            <CategoryCard key={child.id} category={child} />
+          {category.children.map((child, index) => (
+            <CategoryCard key={child.id} category={child} priority={index < 4} />
           ))}
         </div>
       )}
