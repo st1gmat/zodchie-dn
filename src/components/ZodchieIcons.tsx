@@ -383,6 +383,6 @@ const drawings: Drawing[] = [
 export const zodchieShapes = new Map(drawings.map(({ id, shapes }) => [id, shapes]));
 
 export const zodchieGroups = Array.from(new Set(drawings.map(d => d.group)), group => ({
-  group: `?????? ? ${group}`,
+  group: `Зодчие · ${group}`,
   items: drawings.filter(d => d.group === group).map(({ id, label }) => ({ id, label })),
 }));
