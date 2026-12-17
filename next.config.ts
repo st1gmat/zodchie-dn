@@ -2,9 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   experimental: {
-    // Allow product image uploads through Server Actions (default cap is 1MB).
+    // Leave room for multipart headers around an 8 MiB image.
     serverActions: {
-      bodySizeLimit: "8mb",
+      bodySizeLimit: "9mb",
     },
   },
 };

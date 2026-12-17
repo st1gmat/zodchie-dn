@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/db";
 
 export type SubcategoryView = {
+  icon?: string | null;
+  iconColor?: string | null;
   id: string;
   slug: string;
   title: string;
@@ -32,7 +34,7 @@ export async function getCategories(): Promise<CategoryView[]> {
       imageUrl: true,
       children: {
         orderBy: { order: "asc" },
-        select: { id: true, slug: true, title: true, imageUrl: true },
+        select: { id: true, slug: true, title: true, imageUrl: true, icon: true, iconColor: true },
       },
     },
   });
@@ -44,7 +46,7 @@ export async function getCategories(): Promise<CategoryView[]> {
     // hand. Uploading a background to the category itself overrides this.
     imageUrl:
       category.imageUrl ?? children.find((child) => child.imageUrl)?.imageUrl ?? null,
-    children: children.map(({ id, slug, title }) => ({ id, slug, title })),
+    children: children.map(({ id, slug, title, icon, iconColor }) => ({ id, slug, title, icon, iconColor })),
   }));
 }
 

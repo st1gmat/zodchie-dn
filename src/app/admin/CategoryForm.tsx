@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { listIcons } from "@/lib/uploads";
 import { IconPicker } from "@/app/admin/IconPicker";
 import { ImageField } from "@/app/admin/ImageField";
 
@@ -18,7 +19,7 @@ export type ParentOption = { id: string; title: string };
 const inputClass =
   "rounded-xl border border-border bg-background px-4 py-2.5 text-sm text-foreground outline-none focus:border-accent-soft";
 
-export function CategoryForm({
+export async function CategoryForm({
   action,
   category,
   parents,
@@ -69,6 +70,7 @@ export function CategoryForm({
       <div className="flex flex-col gap-2 text-sm">
         <span className="text-muted">Иконка</span>
         <IconPicker
+          library={await listIcons()}
           defaultIcon={category?.icon ?? null}
           defaultColor={category?.iconColor ?? null}
         />

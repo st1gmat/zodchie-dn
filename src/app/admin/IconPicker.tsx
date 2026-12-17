@@ -1,6 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Upload } from "lucide-react";
+import { uploadCategoryIcon } from "./actions";
+import { isIconFile } from "@/lib/icon-files";
 import { CategoryIcon, ICON_GROUPS } from "@/components/CategoryIcon";
 
 // Handy preset colors; the last control is a free-form color input.
@@ -21,16 +24,61 @@ const PRESET_COLORS = [
 
 const DEFAULT_PREVIEW_COLOR = "#346a9c";
 
+// Browser decoders also cover formats like BMP and ICO that sharp cannot read.
+async function prepareIcon(file: File) {
+  if (/\.(png|jpe?g|svg|webp|avif|gif|tiff?)$/i.test(file.name)) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = 256 / Math.max(image.width, image.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve));
+    return blob ? new File([blob], file.name, { type: "image/png" }) : file;
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export function IconPicker({
+  library,
   defaultIcon,
   defaultColor,
 }: {
+  library: { id: string; label: string }[];
   defaultIcon?: string | null;
   defaultColor?: string | null;
 }) {
   const [icon, setIcon] = useState(defaultIcon ?? "");
   const [color, setColor] = useState(defaultColor ?? "");
   const colorInputId = useId();
+  const [uploaded, setUploaded] = useState<typeof library>([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const items = [...uploaded, ...library.filter(item => !uploaded.some(u => u.id === item.id))];
+
+  async function upload(file: File) {
+    if (file.size > 8 * 1024 * 1024) return setMessage("Файл больше 8 МБ.");
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await uploadCategoryIcon(await prepareIcon(file));
+      if (!result.item) return setMessage(result.error);
+      setUploaded(current => [result.item, ...current]);
+      setIcon(result.item.id);
+      setMessage("Иконка в библиотеке. Сохраните категорию, чтобы применить её.");
+    } catch {
+      setMessage("Ошибка загрузки. Попробуйте ещё раз.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const previewColor = color || undefined;
 
@@ -62,13 +110,28 @@ export function IconPicker({
               </button>
             </>
           ) : (
-            "Иконка не выбрана — категория будет без значка."
+            "В меню на главной будет стандартная иконка."
           )}
         </div>
       </div>
 
-      {/* Color controls */}
-      <div className="flex flex-col gap-2">
+      <div className="rounded-xl border border-dashed border-accent-soft bg-surface p-3">
+        <label className="relative inline-flex cursor-pointer items-center gap-2 rounded-full bg-accent px-4 py-2 font-medium text-foreground focus-within:ring-2">
+          <Upload size={16} aria-hidden />
+          {busy ? "Загрузка…" : "Загрузить свою иконку"}
+          <input type="file" accept="image/*,.svg,.ico,.tif,.tiff" disabled={busy}
+            className="absolute inset-0 w-full cursor-pointer opacity-0"
+            onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void upload(file);
+            }} />
+        </label>
+        <p className="mt-2 text-xs text-muted">Изображение или SVG до 8 МБ. Сохранится в общей библиотеке как PNG с исходными цветами.</p>
+        <p role="status" className="text-xs font-medium text-foreground empty:hidden mt-2">{message}</p>
+      </div>
+
+      <div className={isIconFile(icon) ? "hidden" : "flex flex-col gap-2"}>
         <span className="text-sm text-muted">Цвет иконки</span>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -120,7 +183,7 @@ export function IconPicker({
 
       {/* Icon grid */}
       <div className="flex flex-col gap-4 rounded-2xl border border-border bg-background p-4">
-        {ICON_GROUPS.map((group) => (
+        {[...(items.length ? [{ group: "Мои иконки", items }] : []), ...ICON_GROUPS].map((group) => (
           <div key={group.group} className="flex flex-col gap-2">
             <span className="text-xs font-medium uppercase tracking-wide text-muted">
               {group.group}

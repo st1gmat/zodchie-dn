@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { slugify } from "@/lib/slug";
-import { saveUpload, deleteUpload } from "@/lib/uploads";
+import { saveUpload, deleteUpload, saveIcon } from "@/lib/uploads";
 import {
   verifyPassword,
   createSession,
@@ -30,6 +30,20 @@ export async function login(formData: FormData) {
 export async function logout() {
   await destroySession();
   redirect("/admin/login");
+}
+
+export async function uploadCategoryIcon(file: File) {
+  await requireAdmin();
+  if (!(file instanceof File) || !file.size || file.size > 8 * 1024 * 1024) {
+    return { error: "Выберите изображение до 8 МБ." };
+  }
+  try {
+    const item = await saveIcon(file);
+    revalidatePath("/admin/categories", "layout");
+    return { item };
+  } catch {
+    return { error: "Не удалось загрузить иконку. Проверьте файл или попробуйте PNG." };
+  }
 }
 
 const categorySchema = z.object({

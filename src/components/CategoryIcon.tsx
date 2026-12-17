@@ -1,4 +1,7 @@
 import type { ComponentType } from "react";
+import Image from "next/image";
+import { isIconFile } from "@/lib/icon-files";
+import { zodchieGroups, zodchieShapes } from "./ZodchieIcons";
 import {
   Toilet,
   Bath,
@@ -315,7 +318,7 @@ const icons: Record<string, (props: IconProps) => React.JSX.Element> = {
 };
 
 /** Icon picker groups — single source of truth for the admin selector. */
-export const ICON_GROUPS: { group: string; items: { id: string; label: string }[] }[] = [
+const originalGroups = [
   {
     group: "Сантехника",
     items: [
@@ -398,6 +401,18 @@ export const ICON_GROUPS: { group: string; items: { id: string; label: string }[
   },
 ];
 
+// Keep the original artwork selectable even when its ID now defaults to Zodchie.
+export const ICON_GROUPS = [
+  ...zodchieGroups,
+  ...originalGroups.map(({ group, items }) => ({
+    group: `Классика · ${group}`,
+    items: items.map(({ id, label }) => ({
+      id: zodchieShapes.has(id) ? `classic:${id}` : id,
+      label,
+    })),
+  })),
+];
+
 /** Flat list of every available icon id. */
 export const ICON_IDS = ICON_GROUPS.flatMap((g) => g.items.map((i) => i.id));
 
@@ -411,11 +426,29 @@ export function CategoryIcon({
   /** Overrides the CSS text color (icons stroke with currentColor). */
   color?: string | null;
 }) {
-  const Icon = icons[id];
-  if (!Icon) return null;
+  if (isIconFile(id)) {
+    return (
+      <Image unoptimized src={`/uploads/${encodeURIComponent(id)}`} alt=""
+        width={256} height={256} className={`object-contain ${className ?? ""}`} />
+    );
+  }
+  const shapes = zodchieShapes.get(id);
+  if (shapes) {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 32 32" width={32} height={32}
+        fill="none" stroke="currentColor" strokeWidth={1.85}
+        strokeLinecap="round" strokeLinejoin="round"
+        className={className} style={{ color: color || undefined }}>
+        {shapes}
+      </svg>
+    );
+  }
+  const key = id.replace(/^classic:/, "");
+  if (!Object.hasOwn(icons, key)) return null;
+  const Icon = icons[key];
   if (color) {
     return (
-      <span style={{ color, display: "inline-flex" }}>
+      <span style={{ color, display: "inline-flex" }} className="shrink-0 [&>svg]:text-inherit">
         <Icon className={className} />
       </span>
     );

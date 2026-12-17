@@ -1,4 +1,6 @@
-import { mkdir, writeFile, unlink, readFile } from "node:fs/promises";
+import { mkdir, writeFile, unlink, readFile, readdir } from "node:fs/promises";
+import { isIconFile } from "./icon-files";
+import sharp from "sharp";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -12,6 +14,28 @@ function uploadDir(): string {
   return process.env.UPLOADS_DIR ?? path.join(process.cwd(), "var", "uploads");
 }
 const MAX_BYTES = 8 * 1024 * 1024; // keep in sync with serverActions.bodySizeLimit
+
+export async function listIcons() {
+  await mkdir(uploadDir(), { recursive: true });
+  return (await readdir(uploadDir())).filter(isIconFile)
+    .map(id => ({ id, label: id.slice(38, -4) }))
+    .sort((a, b) => a.label.localeCompare(b.label, "ru"));
+}
+
+export async function saveIcon(file: File) {
+  // Only serve decoded, static pixels, including for SVG input.
+  const bytes = await sharp(Buffer.from(await file.arrayBuffer()), {
+    limitInputPixels: 40_000_000,
+  }).autoOrient().resize(256, 256, {
+    fit: "contain", background: "#00000000",
+  }).png().toBuffer();
+  const label = Array.from(file.name.replace(/\.[^.]+$/, "")
+    .replace(/[^\p{L}\p{N} _-]+/gu, " ").trim()).slice(0, 40).join("") || "Иконка";
+  const id = `icon-${randomUUID().replaceAll("-", "")}-${label}.png`;
+  await mkdir(uploadDir(), { recursive: true });
+  await writeFile(path.join(uploadDir(), id), bytes);
+  return { id, label };
+}
 
 const EXTENSION_BY_TYPE = new Map([
   ["image/jpeg", "jpg"],
