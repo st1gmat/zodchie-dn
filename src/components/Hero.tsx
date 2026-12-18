@@ -39,11 +39,7 @@ export function Hero({ categories }: { categories: CategoryView[] }) {
           <CatalogSidebar categories={categories} />
 
           <div className="order-1 max-w-2xl md:order-2 md:pl-8">
-            <p className="text-lg font-semibold uppercase tracking-[0.2em] text-accent-strong">
-              {siteConfig.legalName} · {siteConfig.city}
-            </p>
-
-            <h1 className="mt-5 text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
+            <h1 className="text-4xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
               {siteConfig.tagline}
             </h1>
 
